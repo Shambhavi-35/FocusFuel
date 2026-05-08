@@ -1,0 +1,124 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Common helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // User Rules
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.uid == userId &&
+               data.email is string &&
+               data.xp is number &&
+               data.level is number &&
+               data.createdAt is timestamp;
+      }
+
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming()) && incoming().xp == 0;
+      allow update: if isOwner(userId) && isValidUser(incoming()) && (
+        // Allow updating XP, level, settings, and streak
+        incoming().diff(existing()).affectedKeys().hasOnly(['xp', 'level', 'settings', 'streak', 'updatedAt', 'displayName', 'photoURL'])
+      );
+
+      // Sessions Subcollection
+      match /sessions/{sessionId} {
+        function isValidSession(data) {
+          return data.userId == userId &&
+                 data.startTime is timestamp &&
+                 data.duration is number &&
+                 data.type in ['focus', 'short_break', 'long_break'] &&
+                 data.status in ['completed', 'interrupted'];
+        }
+
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidSession(incoming());
+        allow update, delete: if false; // Sessions are immutable history
+      }
+
+      // Plants Subcollection
+      match /plants/{plantId} {
+        function isValidPlant(data) {
+          return data.userId == userId &&
+                 data.stage is number &&
+                 data.stage >= 0 && data.stage <= 5 &&
+                 data.totalFocusTime is number;
+        }
+
+        allow list, get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidPlant(incoming());
+        allow update: if isOwner(userId) && isValidPlant(incoming());
+        allow delete: if isOwner(userId);
+      }
+
+      // Tasks Subcollection
+      match /tasks/{taskId} {
+        function isValidTask(data) {
+          return data.userId == userId &&
+                 data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+                 data.completed is bool;
+        }
+
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidTask(incoming());
+        allow update: if isOwner(userId) && isValidTask(incoming()) && 
+                      incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'title']);
+        allow delete: if isOwner(userId);
+      }
+
+      // Achievements Subcollection
+      match /achievements/{achievementId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId); 
+        allow update, delete: if false;
+      }
+    }
+
+    // Leaderboard Collection (Global)
+    match /leaderboard/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(userId);
+      allow delete: if false;
+    }
+
+    // Challenges Collection (Global)
+    match /challenges/{challengeId} {
+      function isValidChallenge(data) {
+        return isValidId(data.fromId) &&
+               isValidId(data.toId) &&
+               data.status in ['pending', 'accepted', 'completed'] &&
+               data.fromName is string;
+      }
+
+      allow list: if isSignedIn() && (resource.data.fromId == request.auth.uid || resource.data.toId == request.auth.uid);
+      allow get: if isSignedIn();
+      allow create: if isSignedIn() && incoming().fromId == request.auth.uid && isValidChallenge(incoming());
+      allow update: if isSignedIn() && (resource.data.toId == request.auth.uid || resource.data.fromId == request.auth.uid) &&
+                    isValidChallenge(incoming()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+    }
+  }
+}

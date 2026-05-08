@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user productivity progress and settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "xp": { "type": "number", "description": "Experience points earned from focus sessions." },
+        "level": { "type": "number" },
+        "streak": { 
+          "type": "object",
+          "properties": {
+            "current": { "type": "number" },
+            "max": { "type": "number" },
+            "lastActiveDate": { "type": "string", "format": "date-time" }
+          }
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "focusTime": { "type": "number" },
+            "shortBreak": { "type": "number" },
+            "longBreak": { "type": "number" }
+          }
+        },
+        "blocklist": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of distracting apps or sites."
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "xp", "level", "createdAt"]
+    },
+    "FocusSession": {
+      "title": "Focus Session",
+      "description": "Records individual focus or break sessions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "duration": { "type": "number", "description": "Duration in seconds." },
+        "type": { "type": "string", "enum": ["focus", "short_break", "long_break"] },
+        "status": { "type": "string", "enum": ["completed", "interrupted"] },
+        "xpEarned": { "type": "number" }
+      },
+      "required": ["userId", "startTime", "duration", "type", "status"]
+    },
+    "Plant": {
+      "title": "Focus Plant",
+      "description": "The virtual plant that grows as the user focuses.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string" },
+        "stage": { "type": "number", "description": "Current growth stage (0-5)." },
+        "totalFocusTime": { "type": "number", "description": "Cumulative focus time for this plant." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "stage", "totalFocusTime", "createdAt"]
+    },
+    "Task": {
+      "title": "User Task",
+      "description": "Manual task added by the user to focus on.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "dueDate": { "type": "string", "format": "date", "description": "Optional due date for the task." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "completed", "createdAt"]
+    },
+    "Challenge": {
+      "title": "Challenge Invite",
+      "description": "A focus challenge sent between users.",
+      "type": "object",
+      "properties": {
+        "fromId": { "type": "string" },
+        "fromName": { "type": "string" },
+        "toId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "completed"] },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromId", "fromName", "toId", "status", "createdAt"]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "description": "Unlocked milestones for a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "icon": { "type": "string" },
+        "unlockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "icon", "unlockedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile and stats."
+    },
+    "/leaderboard/{userId}": {
+      "schema": "User",
+      "description": "Public subset of user profile for the leaderboard."
+    },
+    "/challenges/{challengeId}": {
+      "schema": "Challenge",
+      "description": "Focus challenges between users."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": "FocusSession",
+      "description": "History of focus sessions for a user."
+    },
+    "/users/{userId}/plants/{plantId}": {
+      "schema": "Plant",
+      "description": "Plants owned by a user."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Tasks for the focus session."
+    },
+    "/users/{userId}/achievements/{achievementId}": {
+      "schema": "Achievement",
+      "description": "The user's earned achievements."
+    }
+  }
+}

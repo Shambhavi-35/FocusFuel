@@ -1,0 +1,6 @@
+{
+  "name": "FocusFuel",
+  "description": "A gamified productivity app with Pomodoro timers, focus tracks, and a virtual growth system to build discipline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["POMODORO_TIMER", "VIRTUAL_PLANT_GROWTH", "STREAK_TRACKING", "MOTIVATIONAL_QUOTES"]
+}
